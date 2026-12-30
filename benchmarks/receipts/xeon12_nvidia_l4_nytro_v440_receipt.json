@@ -1,0 +1,293 @@
+{
+  "hardware": {
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cpu": "x86_64",
+    "cpu_count": 12,
+    "gpu": "NVIDIA L4",
+    "cuda_available": true
+  },
+  "versions": {
+    "python": "3.13.18",
+    "nytro": "4.4.0",
+    "numpy": "2.4.6",
+    "cv2": "4.14.0",
+    "PIL": "13.0.0",
+    "scipy": "1.16.3",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130"
+  },
+  "parity": {
+    "nms_cpu_128_exact": true,
+    "nms_cpu_1000_exact": true,
+    "obb_256_kept_stock_vs_nytro": [
+      212,
+      215
+    ],
+    "nms_cuda_128_exact": true,
+    "nms_cuda_1000_exact": true,
+    "lsa_64x64_cost_diff": 0.0,
+    "kalman_predict_max_err": 0.0,
+    "kalman_update_max_err": 1.1368683772161603e-13,
+    "predictor_cpu_preprocess_max_diff": 5.960464477539063e-08,
+    "e2e_bus_det_boxes_count_stock_vs_nytro": [
+      5,
+      5
+    ],
+    "e2e_bus_det_classes_exact": true,
+    "e2e_bus_det_xyxy_max_px_diff": 0.09842681884765625
+  },
+  "seam_benchmarks": [
+    {
+      "name": "CPU nms_boxes xyxy (N=128, vs TorchNMS host)",
+      "stock_p50_us": 523.63,
+      "nytro_p50_us": 91.76,
+      "nytro_p95_us": 110.98,
+      "speedup": 5.71,
+      "ci95": [
+        5.09,
+        6.52
+      ],
+      "peak_stock_kb": 297.9,
+      "peak_nytro_kb": 3.9
+    },
+    {
+      "name": "CPU nms_boxes xyxy (N=1000, vs torchvision CPU)",
+      "stock_p50_us": 3901.79,
+      "nytro_p50_us": 2394.11,
+      "nytro_p95_us": 2412.74,
+      "speedup": 1.63,
+      "ci95": [
+        1.63,
+        1.64
+      ],
+      "peak_stock_kb": 0.6,
+      "peak_nytro_kb": 8.3
+    },
+    {
+      "name": "CPU nms_boxes OBB ProbIoU (N=256)",
+      "stock_p50_us": 1351.51,
+      "nytro_p50_us": 279.88,
+      "nytro_p95_us": 309.02,
+      "speedup": 4.83,
+      "ci95": [
+        4.8,
+        5.4
+      ],
+      "peak_stock_kb": 2.2,
+      "peak_nytro_kb": 4.8
+    },
+    {
+      "name": "CUDA nms_boxes xyxy (N=128)",
+      "stock_p50_us": 292.7,
+      "nytro_p50_us": 182.49,
+      "nytro_p95_us": 197.09,
+      "speedup": 1.6,
+      "ci95": [
+        1.54,
+        1.7
+      ],
+      "peak_stock_kb": 0.6,
+      "peak_nytro_kb": 3.9
+    },
+    {
+      "name": "CUDA nms_boxes xyxy (N=1000, stays torchvision CUDA)",
+      "stock_p50_us": 407.84,
+      "nytro_p50_us": 407.67,
+      "nytro_p95_us": 423.92,
+      "speedup": 1.0,
+      "ci95": [
+        1.0,
+        1.01
+      ],
+      "peak_stock_kb": 0.6,
+      "peak_nytro_kb": 0.6
+    },
+    {
+      "name": "CUDA nms_boxes OBB ProbIoU (N=256)",
+      "stock_p50_us": 1203.88,
+      "nytro_p50_us": 350.25,
+      "nytro_p95_us": 372.73,
+      "speedup": 3.44,
+      "ci95": [
+        3.38,
+        3.64
+      ],
+      "peak_stock_kb": 2.2,
+      "peak_nytro_kb": 4.8
+    },
+    {
+      "name": "linear_sum_assignment 64x64 (vs scipy=1.16.3)",
+      "stock_p50_us": 157.14,
+      "nytro_p50_us": 55.17,
+      "nytro_p95_us": 59.45,
+      "speedup": 2.85,
+      "ci95": [
+        2.58,
+        3.06
+      ],
+      "peak_stock_kb": 1.3,
+      "peak_nytro_kb": 1.5
+    },
+    {
+      "name": "KalmanFilterXYAH.multi_predict (128 tracks)",
+      "stock_p50_us": 139.83,
+      "nytro_p50_us": 93.64,
+      "nytro_p95_us": 99.18,
+      "speedup": 1.49,
+      "ci95": [
+        1.44,
+        1.7
+      ],
+      "peak_stock_kb": 130.7,
+      "peak_nytro_kb": 72.8
+    },
+    {
+      "name": "KalmanFilterXYAH.multi_update (128 tracks)",
+      "stock_p50_us": 4833.07,
+      "nytro_p50_us": 108.29,
+      "nytro_p95_us": 126.09,
+      "speedup": 44.63,
+      "ci95": [
+        41.07,
+        47.4
+      ],
+      "peak_stock_kb": 79.2,
+      "peak_nytro_kb": 73.9
+    },
+    {
+      "name": "RandomHSV.apply_image 640x640 (vs OpenCV 3-pass)",
+      "stock_p50_us": 3063.84,
+      "nytro_p50_us": 2426.84,
+      "nytro_p95_us": 2549.39,
+      "speedup": 1.26,
+      "ci95": [
+        1.26,
+        1.26
+      ],
+      "peak_stock_kb": 2406.0,
+      "peak_nytro_kb": 8.9
+    },
+    {
+      "name": "BasePredictor.preprocess CPU 1080p->640",
+      "stock_p50_us": 1426.62,
+      "nytro_p50_us": 851.37,
+      "nytro_p95_us": 1128.21,
+      "speedup": 1.68,
+      "ci95": [
+        1.48,
+        2.07
+      ],
+      "peak_stock_kb": 1397.4,
+      "peak_nytro_kb": 3.2
+    },
+    {
+      "name": "ClassificationPredictor.preprocess CPU (B=16, 640->224)",
+      "stock_p50_us": 55929.53,
+      "nytro_p50_us": 4316.06,
+      "nytro_p95_us": 5540.41,
+      "speedup": 12.96,
+      "ci95": [
+        10.82,
+        19.49
+      ],
+      "peak_stock_kb": 4712.8,
+      "peak_nytro_kb": 2.5
+    },
+    {
+      "name": "ClassificationPredictor.preprocess CUDA (B=16, 640->224)",
+      "stock_p50_us": 55373.4,
+      "nytro_p50_us": 4835.35,
+      "nytro_p95_us": 4942.02,
+      "speedup": 11.45,
+      "ci95": [
+        11.27,
+        11.56
+      ],
+      "peak_stock_kb": 4712.6,
+      "peak_nytro_kb": 2.5
+    }
+  ],
+  "e2e_benchmarks": [
+    {
+      "name": "E2E YOLO11n-det predict CPU (1080p, 1 frame)",
+      "stock_p50_us": 38028.98,
+      "nytro_p50_us": 37348.22,
+      "nytro_p95_us": 38159.69,
+      "speedup": 1.02,
+      "ci95": [
+        1.0,
+        1.03
+      ],
+      "peak_stock_kb": 1410.7,
+      "peak_nytro_kb": 25.6
+    },
+    {
+      "name": "E2E YOLO11n-det predict CUDA L4 (1080p, 1 frame)",
+      "stock_p50_us": 10352.87,
+      "nytro_p50_us": 10363.38,
+      "nytro_p95_us": 10659.99,
+      "speedup": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "peak_stock_kb": 26.0,
+      "peak_nytro_kb": 26.0
+    },
+    {
+      "name": "E2E YOLO11n-cls predict CPU (B=16, 640->224)",
+      "stock_p50_us": 80812.34,
+      "nytro_p50_us": 30398.14,
+      "nytro_p95_us": 31349.66,
+      "speedup": 2.66,
+      "ci95": [
+        2.62,
+        2.78
+      ],
+      "peak_stock_kb": 4726.1,
+      "peak_nytro_kb": 29.7
+    },
+    {
+      "name": "E2E YOLO11n-cls predict CUDA L4 (B=16, 640->224)",
+      "stock_p50_us": 61421.86,
+      "nytro_p50_us": 10603.44,
+      "nytro_p95_us": 10890.97,
+      "speedup": 5.79,
+      "ci95": [
+        5.72,
+        5.84
+      ],
+      "peak_stock_kb": 4725.4,
+      "peak_nytro_kb": 28.9
+    },
+    {
+      "name": "E2E YOLO11n-obb predict CPU (1080p, 1 frame)",
+      "stock_p50_us": 63116.3,
+      "nytro_p50_us": 61067.99,
+      "nytro_p95_us": 64512.78,
+      "speedup": 1.03,
+      "ci95": [
+        1.02,
+        1.04
+      ],
+      "peak_stock_kb": 3471.0,
+      "peak_nytro_kb": 25.0
+    },
+    {
+      "name": "E2E YOLO11n-obb predict CUDA L4 (1080p, 1 frame)",
+      "stock_p50_us": 11314.58,
+      "nytro_p50_us": 11357.38,
+      "nytro_p95_us": 11496.89,
+      "speedup": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "peak_stock_kb": 26.0,
+      "peak_nytro_kb": 26.0
+    }
+  ],
+  "fork_repo": "https://github.com/openlumeo/ultralytics",
+  "fork_branch": "feat/nytro-acceleration",
+  "fork_commit": "67250a1"
+}
