@@ -27,8 +27,8 @@ sys.path.insert(0, str(REPO))
 def paired_ab(name: str, fn_stock, fn_nytro, rounds: int = 30, inner: int = 3, sync_cuda: bool = False):
     import torch
 
-    def _run(fn):
-        os.environ["ULTRALYTICS_USE_NYTRO"] = "0" if fn is fn_stock else "1"
+    def _run(fn, use_nytro: bool):
+        os.environ["ULTRALYTICS_USE_NYTRO"] = "1" if use_nytro else "0"
         t0 = time.perf_counter_ns()
         for _ in range(inner):
             fn()
@@ -38,8 +38,8 @@ def paired_ab(name: str, fn_stock, fn_nytro, rounds: int = 30, inner: int = 3, s
 
     # Warmup
     for _ in range(3):
-        _run(fn_stock)
-        _run(fn_nytro)
+        _run(fn_stock, False)
+        _run(fn_nytro, True)
 
     # Peak Python heap
     gc.collect()
@@ -59,11 +59,11 @@ def paired_ab(name: str, fn_stock, fn_nytro, rounds: int = 30, inner: int = 3, s
     ts, tn, ratios = [], [], []
     for r in range(rounds):
         if r % 2 == 0:
-            ds = _run(fn_stock)
-            dn = _run(fn_nytro)
+            ds = _run(fn_stock, False)
+            dn = _run(fn_nytro, True)
         else:
-            dn = _run(fn_nytro)
-            ds = _run(fn_stock)
+            dn = _run(fn_nytro, True)
+            ds = _run(fn_stock, False)
         ts.append(ds)
         tn.append(dn)
         ratios.append(ds / dn)
@@ -243,6 +243,18 @@ def run_suite(run_e2e_models: bool = False, out_path: str | None = None) -> dict
         if has_cuda:
             det_m.predict([frame1080], device=0, verbose=False)
             e2e_rows.append(paired_ab("E2E YOLO11n-det predict CUDA L4 (1080p, 1 frame)", lambda: det_m.predict([frame1080], device=0, verbose=False), lambda: det_m.predict([frame1080], device=0, verbose=False), rounds=20, inner=1, sync_cuda=True))
+
+        # Real photo (assets/bus.jpg) E2E detect parity + timing
+        bus_img = cv2.imread(str(REPO / "ultralytics" / "assets" / "bus.jpg"))
+        if bus_img is not None:
+            os.environ["ULTRALYTICS_USE_NYTRO"] = "0"
+            r_bus_s = det_m.predict([bus_img], device="cpu", verbose=False)[0]
+            os.environ["ULTRALYTICS_USE_NYTRO"] = "1"
+            r_bus_n = det_m.predict([bus_img], device="cpu", verbose=False)[0]
+            parity["e2e_bus_det_boxes_count_stock_vs_nytro"] = [int(len(r_bus_s.boxes)), int(len(r_bus_n.boxes))]
+            parity["e2e_bus_det_classes_exact"] = bool(torch.equal(r_bus_s.boxes.cls, r_bus_n.boxes.cls))
+            if len(r_bus_s.boxes) == len(r_bus_n.boxes) and len(r_bus_s.boxes) > 0:
+                parity["e2e_bus_det_xyxy_max_px_diff"] = float((r_bus_s.boxes.xyxy - r_bus_n.boxes.xyxy).abs().max().item())
 
         # Classify (yolo11n-cls.pt) CPU + GPU (batch=16 640->224)
         cls_m = YOLO("yolo11n-cls.pt")
