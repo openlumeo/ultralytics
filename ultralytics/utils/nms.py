@@ -165,6 +165,19 @@ def nms_boxes(
 ) -> torch.Tensor:
     """Suppress boxes already offset by class and return up to max_det indices in descending score order."""
     block = 1024 if boxes.is_cuda else 128
+    if (
+        rotated
+        and len(boxes) <= 2048
+        and boxes.device.type in {"cpu", "cuda"}
+        and boxes.dtype in {torch.float16, torch.bfloat16, torch.float32}
+    ):
+        from ultralytics.utils.nytro_backend import get_vision, nytro_enabled
+
+        if nytro_enabled():
+            b_np = boxes.detach().to(dtype=torch.float32, device="cpu").contiguous().numpy()
+            s_np = scores.detach().to(dtype=torch.float32, device="cpu").contiguous().numpy()
+            keep = get_vision().rotated_nms_probiou_f32(b_np, s_np, float(iou))
+            return torch.from_numpy(keep).to(boxes.device)[:max_det]
     if rotated and len(boxes) > 2 * block and boxes.device.type in {"cpu", "cuda"}:
         # Dense text: Fast NMS compares each column only with earlier rows, including those already suppressed.
         order = scores.argsort(descending=True)
@@ -179,6 +192,26 @@ def nms_boxes(
         indices = order[keep]
     elif rotated:
         indices = TorchNMS.fast_nms(boxes, scores, iou, iou_func=batch_probiou)
+    elif (
+        (boxes.device.type == "cpu" or len(boxes) <= TORCHVISION_NMS_MIN)
+        and boxes.dtype != torch.float64
+        and scores.dtype != torch.float64
+    ):
+        from ultralytics.utils.nytro_backend import get_vision, nytro_enabled
+
+        if nytro_enabled():
+            b_np = boxes.detach().to(dtype=torch.float32, device="cpu").contiguous().numpy()
+            s_np = scores.detach().to(dtype=torch.float32, device="cpu").contiguous().numpy()
+            keep = get_vision().nms_xyxy_f32(b_np, s_np, float(iou))
+            return torch.from_numpy(keep).to(boxes.device)[:max_det]
+        if (boxes.is_cuda and "torchvision" in sys.modules) or (
+            len(boxes) > TORCHVISION_NMS_MIN and boxes.device.type != "xpu"
+        ):
+            import torchvision
+
+            indices = torchvision.ops.nms(boxes, scores, iou)
+        else:
+            indices = TorchNMS.nms(boxes, scores, iou)
     elif (boxes.is_cuda and "torchvision" in sys.modules) or (
         len(boxes) > TORCHVISION_NMS_MIN and boxes.device.type != "xpu"
     ):  # torchvision has no XPU kernel; keep lazy import for small sets
@@ -274,6 +307,14 @@ class TorchNMS:
             >>> keep = TorchNMS.nms(boxes, scores, 0.5)
         """
         f64 = boxes.dtype == torch.float64  # torchvision accumulates in float64 for float64 boxes, otherwise float32
+        if not f64 and scores.dtype != torch.float64:
+            from ultralytics.utils.nytro_backend import get_vision, nytro_enabled
+
+            if nytro_enabled():
+                b_np = boxes.detach().to(dtype=torch.float32, device="cpu").contiguous().numpy()
+                s_np = scores.detach().to(dtype=torch.float32, device="cpu").contiguous().numpy()
+                keep = get_vision().nms_xyxy_f32(b_np, s_np, float(iou_threshold))
+                return torch.from_numpy(keep).to(boxes.device)
         dtype = torch.float64 if f64 or scores.dtype == torch.float64 else torch.float32  # sort at score precision
         x = torch.cat((boxes.to(dtype), scores[:, None].to(dtype)), 1).detach().cpu().numpy()
         order = np.argsort(-x[:, 4], kind="stable")

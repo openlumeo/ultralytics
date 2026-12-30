@@ -1460,6 +1460,12 @@ class RandomHSV(BaseTransform):
             dtype = img.dtype  # uint8
 
             r = np.random.uniform(-1, 1, 3) * [self.hgain, self.sgain, self.vgain]  # random gains
+            from ultralytics.utils.nytro_backend import get_vision, nytro_enabled
+
+            if nytro_enabled() and dtype == np.uint8 and img.ndim == 3 and img.flags["C_CONTIGUOUS"]:
+                get_vision().random_hsv_bgr_u8(img, float(r[0]), float(r[1]), float(r[2]))
+                return labels
+
             x = np.arange(0, 256, dtype=r.dtype)
             # lut_hue = ((x * (r[0] + 1)) % 180).astype(dtype)   # original hue implementation from ultralytics<=8.3.78
             lut_hue = ((x + r[0] * 180) % 180).astype(dtype)

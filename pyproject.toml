@@ -80,6 +80,9 @@ dependencies = [
 
 # Optional dependencies ------------------------------------------------------------------------------------------------
 [project.optional-dependencies]
+nytro = [
+    "nytro>=4.4.0",  # optional AOT-verified C11/SIMD vision, NMS, and tracker runtime
+]
 dev = [
     "ipython",
     "pytest",

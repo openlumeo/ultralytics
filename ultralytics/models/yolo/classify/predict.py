@@ -72,6 +72,49 @@ class ClassificationPredictor(BasePredictor):
 
     def preprocess(self, img):
         """Convert input images to model-compatible tensor format with appropriate normalization."""
+        if (
+            self.host_transforms is not None
+            and not isinstance(img, torch.Tensor)
+            and len(img) > 0
+            and all(isinstance(x, np.ndarray) and x.ndim == 3 and x.shape[2] == 3 and x.dtype == np.uint8 for x in img)
+        ):
+            from ultralytics.utils.nytro_backend import get_vision, nytro_enabled
+
+            if nytro_enabled():
+                tfl = self.transforms.transforms
+                oh, ow = (self.imgsz, self.imgsz) if isinstance(self.imgsz, int) else tuple(self.imgsz[:2])
+                if oh == ow:
+                    mean_t = tuple(float(m) for m in tfl[-1].mean)
+                    std_t = tuple(float(s) for s in tfl[-1].std)
+                    vis = get_vision()
+                    out_t = torch.empty((len(img), 3, oh, ow), dtype=torch.float32)
+                    out_np = out_t.numpy()
+                    for idx, x in enumerate(img):
+                        h0, w0 = x.shape[:2]
+                        side = min(h0, w0)
+                        y0 = (h0 - side) // 2
+                        x0 = (w0 - side) // 2
+                        crop = x[y0 : y0 + side, x0 : x0 + side]
+                        vis.yolo_letterbox_bgr2rgb_chw_norm_f32(
+                            crop,
+                            oh,
+                            ow,
+                            oh,
+                            ow,
+                            0,
+                            0,
+                            bgr_to_rgb=True,
+                            mean=mean_t,
+                            std=std_t,
+                            out=out_np[idx],
+                        )
+                    if self.model.device.type != "cpu" or self.model.fp16:
+                        out_t = out_t.to(
+                            device=self.model.device,
+                            dtype=torch.half if self.model.fp16 else torch.float32,
+                            non_blocking=self.model.device.type == "cuda",
+                        )
+                    return out_t
         if self.host_transforms is None and not isinstance(img, torch.Tensor):
             img = torch.stack([self.transforms(Image.fromarray(cv2.cvtColor(x, cv2.COLOR_BGR2RGB))) for x in img], 0)
             img = img.to(self.model.device)

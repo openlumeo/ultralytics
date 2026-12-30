@@ -965,6 +965,10 @@ def linear_sum_assignment(cost_matrix):
         >>> float(cost[row_ind, col_ind].sum())
         5.0
     """
+    from ultralytics.utils.nytro_backend import get_stats, nytro_enabled
+
+    if nytro_enabled():
+        return get_stats().linear_sum_assignment_f64(cost_matrix)
     global _assignment_solver
     if _assignment_solver is None:  # resolve once on first call, never auto-installing SciPy
         try:

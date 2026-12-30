@@ -239,6 +239,45 @@ class BasePredictor:
         if not isinstance(im, torch.Tensor):
             if self.device.type == "cuda" and len(im) == 1 and (out := self._preprocess_cuda_single(im[0])) is not None:
                 return out
+            if (
+                self.device.type == "cpu"
+                and not self.model.fp16
+                and len(im) > 0
+                and type(self).pre_transform is BasePredictor.pre_transform
+                and "pre_transform" not in self.__dict__
+                and all(isinstance(x, np.ndarray) and x.ndim == 3 and x.shape[2] == 3 and x.dtype == np.uint8 for x in im)
+            ):
+                from ultralytics.utils.nytro_backend import get_vision, nytro_enabled
+
+                if nytro_enabled():
+                    same_shapes = len({x.shape for x in im}) == 1
+                    lb = self._letterbox(same_shapes)
+                    vis = get_vision()
+                    params = [lb.get_params({"img": x}) for x in im]
+                    oh = params[0]["new_unpad"][1] + params[0]["top"] + params[0]["bottom"]
+                    ow = params[0]["new_unpad"][0] + params[0]["left"] + params[0]["right"]
+                    if all(
+                        (p["new_unpad"][1] + p["top"] + p["bottom"] == oh)
+                        and (p["new_unpad"][0] + p["left"] + p["right"] == ow)
+                        for p in params
+                    ):
+                        out_t = torch.empty((len(im), 3, oh, ow), dtype=torch.float32)
+                        out_np = out_t.numpy()
+                        for idx, (x, p) in enumerate(zip(im, params)):
+                            nw, nh = p["new_unpad"]
+                            vis.yolo_letterbox_bgr2rgb_chw_norm_f32(
+                                x,
+                                oh,
+                                ow,
+                                nh,
+                                nw,
+                                p["top"],
+                                p["left"],
+                                pad_value=lb.padding_value,
+                                bgr_to_rgb=True,
+                                out=out_np[idx],
+                            )
+                        return out_t
             im = self.pre_transform(im)
             # For a single image, add a batch dimension without the copy required by np.stack().
             im = torch.from_numpy(im[0]).unsqueeze(0) if len(im) == 1 else torch.from_numpy(np.stack(im))

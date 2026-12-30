@@ -104,6 +104,11 @@ class KalmanFilterXYAH:
             >>> covariance = np.eye(8)
             >>> predicted_mean, predicted_covariance = kf.predict(mean, covariance)
         """
+        if len(mean) > 0:
+            from ultralytics.utils.nytro_backend import get_stats, nytro_enabled
+
+            if nytro_enabled():
+                return get_stats().kalman_xyah_predict_f64(mean, covariance)
         mean = np.array(mean, dtype=np.float64, copy=True)
         diag = self._motion_var(mean)
         mean[:4] += mean[4:]
@@ -156,6 +161,11 @@ class KalmanFilterXYAH:
             >>> covariance = np.random.rand(10, 8, 8)  # Covariance matrices for 10 object states
             >>> predicted_mean, predicted_covariance = kf.multi_predict(mean, covariance)
         """
+        if len(mean) > 0:
+            from ultralytics.utils.nytro_backend import get_stats, nytro_enabled
+
+            if nytro_enabled():
+                return get_stats().kalman_xyah_predict_f64(mean, covariance)
         mean = np.array(mean, dtype=np.float64, copy=True)
         sqr = self._motion_var(mean)
         mean[:, :4] += mean[:, 4:]
@@ -191,6 +201,16 @@ class KalmanFilterXYAH:
             >>> measurement = np.array([1, 1, 1, 1])
             >>> new_mean, new_covariance = kf.update(mean, covariance, measurement)
         """
+        from ultralytics.utils.nytro_backend import get_stats, nytro_enabled
+
+        if nytro_enabled():
+            m1 = np.ascontiguousarray(mean, dtype=np.float64).reshape(1, 8)
+            c1 = np.ascontiguousarray(covariance, dtype=np.float64).reshape(1, 8, 8)
+            z1 = np.ascontiguousarray(measurement, dtype=np.float64).reshape(1, 4)
+            cf = None if confidence is None else np.array([float(confidence)], dtype=np.float64)
+            nm, nc = get_stats().kalman_xyah_update_f64(m1, c1, z1, cf)
+            return nm[0], nc[0]
+
         projected_mean, projected_cov = self.project(mean, covariance, confidence)
 
         kalman_gain = np.linalg.solve(projected_cov, covariance[:, :4].T).T
@@ -200,6 +220,27 @@ class KalmanFilterXYAH:
         new_covariance = covariance - covariance[:, :4] @ kalman_gain.T
         new_covariance = (new_covariance + new_covariance.T) / 2
         return new_mean, new_covariance
+
+    def multi_update(
+        self,
+        mean: np.ndarray,
+        covariance: np.ndarray,
+        measurements: np.ndarray,
+        confidences: np.ndarray | None = None,
+    ):
+        """Run batched Kalman filter correction for N tracks (Nytro inline 4x4 Cholesky when enabled)."""
+        if len(mean) == 0:
+            return np.empty((0, 8), dtype=np.float64), np.empty((0, 8, 8), dtype=np.float64)
+        from ultralytics.utils.nytro_backend import get_stats, nytro_enabled
+
+        if nytro_enabled():
+            return get_stats().kalman_xyah_update_f64(mean, covariance, measurements, confidences)
+        out_m = np.empty((len(mean), 8), dtype=np.float64)
+        out_c = np.empty((len(mean), 8, 8), dtype=np.float64)
+        for i in range(len(mean)):
+            cf = None if confidences is None else float(confidences[i])
+            out_m[i], out_c[i] = self.update(mean[i], covariance[i], measurements[i], cf)
+        return out_m, out_c
 
     def gating_distance(
         self,
